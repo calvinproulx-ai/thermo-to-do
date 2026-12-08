@@ -1,6 +1,6 @@
 # Thermo To Do — notes for any AI or person working on it
 
-Thermo To Do is Tay's work planner: tasks, daily routines, a five-day strip for moving between days, and a score for the day. It is one page, published with GitHub Pages at `https://calvinproulx-ai.github.io/thermo-to-do/`. The Family HQ home page (`https://calvinproulx-ai.github.io/family-hq/`) has a card that opens it, and the "Family HQ" button at the top of this page goes back.
+Thermo To Do is Tay's work planner: tasks, daily routines, a five-day strip for moving between days, and a big DNA helix that lights up as the day gets done. It is one page, published with GitHub Pages at `https://calvinproulx-ai.github.io/thermo-to-do/`. The Family HQ home page (`https://calvinproulx-ai.github.io/family-hq/`) has a card that opens it, and the "Family HQ" button at the top of this page goes back.
 
 It was built on 8 December 2026 from Tay's own template ("Thermo to do V2.0": dark page, red accents, a DNA helix) on the planner engine of the family's Tay To Do page (repository `tay-to-do`), so the two work the same way.
 
@@ -18,7 +18,7 @@ This repository is public and so is the page. The list itself is **not** in thes
 Two people, each with their own AI assistant, publish to the family's repositories from one shared GitHub account.
 
 1. **Start from the newest copy.** Pull or re-read `main` before every change and read the last few commit messages. Check that `main` has not moved right before you commit.
-2. **Raise `VERSION`** near the top of the script in `index.html` on every publish (the date, then a counter: `2026.12.08.2`) and put it in the commit message. The page shows it beside the title and at the foot.
+2. **Raise `VERSION`** near the top of the script in `index.html` on every publish (the date, then a counter: `2026.12.08.3`) and put it in the commit message. The page shows it beside the title and at the foot.
 3. **Update this file in the same commit** when you change a rule, the saved format, the sync or the look.
 4. **Say what you changed** in the commit message, in plain words.
 5. **Never try things out on the live page.** It is connected to the real list: a tick there is a real tick on every device. Test a copy in which requests to `script.google.com` are blocked or answered by a stand-in.
@@ -94,19 +94,29 @@ Every browser keeps a working copy, and the Sheet holds the shared one: one row 
 
 ## Look and feel
 
-Tay's template, kept as she drew it: a near-black page, white words, red accents, a red rule under the header, boxed sections, a small DNA helix beside the title, and the system typeface. One dark set of colors only.
+Tay's template (a near-black page, white words, red accents, a red rule under the header, boxed sections, the system typeface) turned up loud on 8 December 2026 at the family's request: "this is science stuff, go big". One dark set of colors only.
 
-- Colors are CSS variables at the top of the style block. Change colors there, not on single rules. Keep text contrast at 4.5:1 or better.
-- The header has the title with the version beside it, a "Today" button, "Jump to date", and a strip of five days: the day before the one being looked at, that day, and the three after. A dot on a day still to come means something is already set for it.
+- Colors are CSS variables at the top of the style block. Change colors there, not on single rules. Keep text contrast at 4.5:1 or better. The four bright ones, `--A`, `--T`, `--G` and `--C`, are the base-pair colors: the helix uses them, the rows take them in turn (`--c`), and the prizes borrow them.
+- Behind everything is a faint lattice and a red glow from the top, on a layer that stays put while the page scrolls.
+- The header has the title with the version beside it, the helix, the score, a "Today" button, "Jump to date", and a strip of five days: the day before the one being looked at, that day, and the three after. A dot on a day still to come means something is already set for it.
 - Rows are a tick box with the words beside it (click either to tick) and a small "Edit" button that opens the sheet for changing, skipping, stopping or deleting.
 - Tick boxes are 24px inside a row at least 46px tall. Keep every tap target at least 44px tall, except the small Edit buttons.
-- The helix is drawn by the script and is a plain drawing of our own. Do not add logos or artwork from any company.
+- Every drawing (the helix, the lattice, the test tube, flask, atom and light bulb) is a plain drawing of our own. Do not add logos or artwork from any company.
+- `prefers-reduced-motion` turns all movement off: the helix stands still in its wave shape, and there are no bubbles. Keep it that way for anything new that moves.
 - The "Family HQ" button (`a.home`) stays at the top left and the sync pill at the top right.
 - Check at 320px wide and up, and on a wide screen. Nothing should scroll sideways.
 
 ## The score
 
-`score(got, total)` is called by `render()` with the boxes ticked and the boxes in all on the day being looked at (tasks and routines together). It sets the bar (`#fill`), the words ("3 of 12 done"), the percent (`#pct`, rounded down, so 100% only when every box is ticked), and lights the helix's 20 rungs from left to right by the share done. A day with nothing on it shows the whole helix.
+`score(got, total)` is called by `render()` with the boxes ticked and the boxes in all on the day being looked at (tasks and routines together). Everything below is set there.
+
+- **The helix** (`#dna`, built by `helix(box, n)`). 24 rungs, 12 to a turn. Each rung is a base pair: two dots and the bar between them, in one of four color pairs. The style sheet does the turning: every dot goes once round (`@keyframes orbit`), the bar follows (`twist`), and the two strands, drawn once as waves, slide left one turn in the same time (`slide`), so everything stays joined up. A rung that has been earned gets the class `lit`, from the left, one for every twenty-fourth of the day's work, and the bright strands are uncovered as far as the lit rungs go (`--lit`). With everything done it turns faster and glows. A day with nothing on it shows it whole. It rests while it is off the screen.
+- **The readout** (`#read`): the percent in green instrument digits, with how many are left under it. The percent is rounded down, so it says 100% only when every box is ticked; then it turns gold.
+- **The bar** (`#fill`) with **four prizes** (`.mile`: test tube, flask, atom and light bulb at 25, 50, 75 and 100) that light up and hop when reached. The script sets `--p` (0 to 1) on `#wrap` so the bar's colors stay in place as it fills.
+- **Two lines of words**: `#prog-text` ("3 of 12 done") and a cheer from `cheerFor()`.
+- **A small bar** (`#mini`) stays at the top of the screen once the big score has scrolled away.
+- **Fizz**: bubbles fly out of a box when it is ticked (`burst()`), and the box hops.
+- **The party** (`#party`). When the last box is ticked on this device, the whole screen shows a big helix, "100%", "Eureka!" and rising bubbles, until "Back to the lab", a tap outside it or Escape. It shows only for a tick made on this device. A page that loads at 100%, or a last tick that arrives from another device, lights up without the party.
 
 ## Check before publishing
 
@@ -121,6 +131,7 @@ Use a made-up list and a stand-in for the web app. With today set to a known day
 7. With the stand-in off: the tick stays, the pill says "Not synced", a reload keeps the tick, and it is sent when the stand-in is back. No pop-up at any point.
 8. Set the computer to another time zone: "today" is still New York's date.
 9. No errors in the console, and no request to any site except the web app.
+10. Tick boxes one at a time: the percent, the number left, the bar, the prizes and the helix follow. The last tick opens the party. Scroll down and the small score shows at the top.
 
 ## Don'ts
 

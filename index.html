@@ -11,17 +11,23 @@
 <meta name="theme-color" content="#141416">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23141416'/><rect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%23e33e4e' stroke-width='4'/><path d='M18 33l10 10 19-22' fill='none' stroke='%23ff5969' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
-/* ---------- colors: change them here, not on single rules. One dark set, as in Tay's own template. ---------- */
+/* ---------- colors: change them here, not on single rules. One dark set, as in Tay's own template. ----------
+   The four bright ones (--A --T --G --C) are the helix's base pairs, and the rows and prizes borrow them. */
 :root{
   --bg:#141416; --card:#1e1d20; --field:#242126; --line:#51363b; --rule:#343036; --edge:#896069;
   --red:#e33e4e; --deep:#b5182b; --hot:#ff5969; --glow:#ff7785; --pale:#ffd3d7;
   --ink:#ffffff; --muted:#d0c7ca; --ok:#5fd68d; --amber:#ffb454;
+  --A:#ff5969; --T:#35e0ff; --G:#ffd84a; --C:#5fe38f; --dim1:#4b3d44; --dim2:#372d33;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --hex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97'%3E%3Cpath d='M28 0L56 16.2V48.5L28 64.7 0 48.5V16.2zM28 64.7V97' fill='none' stroke='%23ffffff' stroke-opacity='.05'/%3E%3C/svg%3E");
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* the lab bench behind everything: a faint lattice and a red glow from the top, on a layer that stays put while the page scrolls */
+body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;background:radial-gradient(120% 55% at 50% -8%,rgba(227,62,78,.3),transparent 70%),var(--hex)}
 .wrap{max-width:850px;margin:0 auto;padding:14px max(20px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 h1,h2{margin:0;line-height:1.15}
 button,input,select,textarea{font:inherit;color:inherit;background:var(--field);border:1px solid var(--edge);border-radius:7px;padding:9px}
@@ -44,14 +50,78 @@ input::placeholder,textarea::placeholder{color:#a99ea2}
 .sync.off .led{background:var(--hot)}
 .syncwarn,.warn{margin:14px 0 0;padding:11px 13px;border:1px solid var(--glow);border-radius:10px;background:#3a1a20;font-weight:600}
 
-/* ---------- header: title, helix, day picker ---------- */
+/* ---------- header: title, helix, score, day picker ---------- */
 .head{border-bottom:2px solid var(--red);padding-bottom:16px}
-.title{display:flex;align-items:center;gap:10px}
-.title h1{font-size:28px}
+.title{display:flex;align-items:baseline;gap:10px}
+.title h1{font-size:32px;letter-spacing:.01em;text-shadow:0 0 18px rgba(255,89,105,.75),0 0 2px rgba(255,255,255,.4)}
 .title small{color:var(--muted);font-size:.72rem}
-/* the helix in the corner is the score: its rungs light up from left to right as boxes get ticked */
-#dna{margin-left:auto;flex:none;width:110px;height:42px}
-#dna g{transition:opacity .4s ease}
+
+/* The helix is the score. Each rung is a base pair: two dots (::before and ::after) and the bar between them (b).
+   The script gives every rung its place (--i), its two colors (--a, --b) and where it sits when nothing moves (--y).
+   The turning is all in the two sets of keyframes below; a rung that has been earned gets the class lit. */
+.helix{position:relative;display:flex;align-items:stretch;width:100%;height:calc(var(--amp) * 2.8);margin-top:6px;--amp:40px;--dot:11px;--spin:5.4s;--lit:0}
+/* the two strands: a dim pair, and a bright pair on top that is uncovered from the left as far as the lit rungs go */
+.strands{position:absolute;top:0;bottom:0;left:0;width:100%;overflow:hidden;pointer-events:none}
+.strands svg{position:absolute;top:0;left:0;height:100%;animation:slide var(--spin) linear infinite}
+.strands path{fill:none;stroke:#5b4a53;stroke-width:2.5}
+.strands.on{-webkit-clip-path:inset(0 calc(100% - var(--lit) * 100%) 0 0);clip-path:inset(0 calc(100% - var(--lit) * 100%) 0 0);filter:drop-shadow(0 0 4px rgba(255,255,255,.55));transition:clip-path .5s ease,-webkit-clip-path .5s ease}
+.strands.on path{stroke:#fff;stroke-opacity:.8}
+@keyframes slide{to{transform:translateX(var(--shift))}}
+.rung{position:relative;z-index:1;flex:1;min-width:0;--ca:var(--dim1);--cb:var(--dim2)}
+.rung.lit{--ca:var(--a);--cb:var(--b)}
+.rung b,.rung::before,.rung::after{content:"";position:absolute;left:50%;top:50%;animation:orbit var(--spin) linear infinite;animation-delay:calc(var(--i) * var(--spin) / -12)}
+.rung b{z-index:1;width:3px;height:calc(var(--amp) * 2);margin:calc(var(--amp) * -1) 0 0 -1.5px;border-radius:2px;background:linear-gradient(var(--ca),var(--cb));opacity:.8;transform:scaleY(var(--y));animation-name:twist}
+.rung::before,.rung::after{width:var(--dot);height:var(--dot);margin:calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2);border-radius:50%}
+.rung::before{background:var(--ca);transform:translateY(calc(var(--y) * var(--amp) * -1))}
+.rung::after{background:var(--cb);transform:translateY(calc(var(--y) * var(--amp)));animation-delay:calc(var(--i) * var(--spin) / -12 - var(--spin) / 2)}
+.rung.lit::before{box-shadow:0 0 9px var(--a)}
+.rung.lit::after{box-shadow:0 0 9px var(--b)}
+.helix.all{--spin:3.4s;filter:drop-shadow(0 0 10px rgba(255,255,255,.35))}
+.helix.rest .rung b,.helix.rest .rung::before,.helix.rest .rung::after,.helix.rest .strands svg{animation-play-state:paused}
+/* a dot goes over the top, round the front, under the bottom and round the back; the easing makes that a smooth circle seen from the side */
+@keyframes orbit{
+  0%{transform:translateY(calc(var(--amp) * -1)) scale(1);z-index:2;animation-timing-function:cubic-bezier(.47,0,.745,.715)}
+  25%{transform:translateY(0) scale(1.3);z-index:2;animation-timing-function:cubic-bezier(.39,.575,.565,1)}
+  50%{transform:translateY(var(--amp)) scale(1);z-index:0;animation-timing-function:cubic-bezier(.47,0,.745,.715)}
+  75%{transform:translateY(0) scale(.66);z-index:0;animation-timing-function:cubic-bezier(.39,.575,.565,1)}
+  100%{transform:translateY(calc(var(--amp) * -1)) scale(1);z-index:2}
+}
+@keyframes twist{
+  0%{transform:scaleY(1);animation-timing-function:cubic-bezier(.47,0,.745,.715)}
+  25%{transform:scaleY(0);animation-timing-function:cubic-bezier(.39,.575,.565,1)}
+  50%{transform:scaleY(-1);animation-timing-function:cubic-bezier(.47,0,.745,.715)}
+  75%{transform:scaleY(0);animation-timing-function:cubic-bezier(.39,.575,.565,1)}
+  100%{transform:scaleY(1)}
+}
+
+/* ---------- the score under the helix: a readout like a lab instrument, a bar with four prizes, and a cheer ---------- */
+.prog{display:flex;align-items:center;gap:12px;margin-top:8px}
+.read{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:92px;min-height:58px;margin:0;padding:4px 10px;border:1px solid #2f6b4a;border-radius:10px;background:#0c1510;box-shadow:inset 0 0 14px rgba(95,227,143,.18),0 0 12px rgba(95,227,143,.14);font-family:var(--mono);color:#7dffb0}
+.read b{font-size:1.75rem;line-height:1.05;text-shadow:0 0 10px rgba(125,255,176,.7)}
+.read span{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:#a9e8c4}
+.prog.none .read{visibility:hidden}
+.prog.all .read{border-color:var(--G);color:var(--G);box-shadow:inset 0 0 14px rgba(255,216,74,.2),0 0 16px rgba(255,216,74,.3)}
+.prog.all .read b{text-shadow:0 0 12px rgba(255,216,74,.8)}
+.prog.all .read span{color:var(--G)}
+.track{position:relative;flex:1;min-width:0;height:40px;margin-right:19px}
+.bar{position:absolute;left:0;right:0;top:13px;height:14px;border:1px solid var(--line);border-radius:999px;background:var(--field);overflow:hidden}
+.fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--A),var(--G),var(--C),var(--T));background-size:calc(100% / max(var(--p,0),.01)) 100%;transition:width .45s ease}
+.mile{position:absolute;top:1px;display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin-left:-19px;border:2px solid var(--edge);border-radius:50%;background:var(--card);color:#7a6d73}
+.mile svg{width:22px;height:22px}
+.mile.got{border-color:currentColor;background:#231a1e;box-shadow:0 0 12px -1px currentColor}
+.mile.got.m1{color:var(--T)}.mile.got.m2{color:var(--C)}.mile.got.m3{color:var(--G)}.mile.got.m4{color:var(--A)}
+.mile.new{animation:hop .7s ease}
+.say{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:8px 0 0;font-size:.95rem;color:var(--muted)}
+.cheer{font-weight:700;color:var(--ink)}
+.bump{animation:bump .45s ease}
+@keyframes hop{0%{transform:scale(1)}35%{transform:scale(1.22) rotate(-8deg)}65%{transform:scale(.95) rotate(4deg)}100%{transform:scale(1)}}
+@keyframes bump{0%{scale:1}45%{scale:1.14}100%{scale:1}}
+/* a small copy of the score that stays at the top of the screen once the big one has scrolled away */
+.mini{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;z-index:5;display:flex;align-items:center;gap:10px;width:calc(100% - 32px);max-width:340px;padding:6px 14px 6px 10px;border:1px solid #2f6b4a;border-radius:999px;background:#0c1510;box-shadow:0 6px 18px rgba(0,0,0,.55);transform:translateX(-50%)}
+.mini .bar{position:relative;top:0;display:block;flex:1;height:12px}
+.mini .fill{display:block}
+.mini b{min-width:2.9em;font:800 1.05rem/1 var(--mono);color:#7dffb0;text-align:right}
+
 .datebar{display:flex;align-items:center;gap:10px;margin-top:12px}
 .datebar label{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:.92rem}
 .datebar input{min-width:0;min-height:42px}
@@ -66,24 +136,24 @@ input::placeholder,textarea::placeholder{color:#a99ea2}
 .week .sel .dot{background:var(--pale)}
 .when{margin:14px 0 0;color:var(--muted)}
 
-/* ---------- the score ---------- */
-.prog{display:flex;align-items:center;gap:12px;margin-top:10px}
-.bar{flex:1;height:12px;border:1px solid var(--line);border-radius:999px;background:var(--field);overflow:hidden}
-.fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--deep),var(--hot));transition:width .35s ease}
-.prog p{margin:0;font-size:.92rem;color:var(--muted);white-space:nowrap}
-.prog b{margin-left:8px;font-size:1.1rem;color:var(--ink)}
-.prog.all .fill{background:linear-gradient(90deg,var(--hot),var(--pale))}
-
 /* ---------- sections and rows ---------- */
 .card{margin:16px 0;padding:15px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-.card h2{display:flex;align-items:baseline;gap:10px;font-size:20px;margin-bottom:8px}
+.card h2{display:flex;align-items:center;gap:9px;font-size:20px;margin-bottom:8px}
+.card h2 svg{flex:none;width:24px;height:24px}
+#sec-p h2 svg{color:var(--C)}
+#sec-r h2 svg{color:var(--T)}
 .card h2 .count{margin-left:auto;font-size:.82rem;font-weight:400;color:var(--muted);white-space:nowrap}
 .note{margin:8px 0 0;font-size:.86rem;color:var(--muted)}
 ul.list{list-style:none;margin:0;padding:0}
-.row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule)}
+/* each row takes the next base color */
+.row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule);--c:var(--A)}
+.row:nth-child(4n+2){--c:var(--T)}
+.row:nth-child(4n+3){--c:var(--G)}
+.row:nth-child(4n){--c:var(--C)}
 .chk{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:46px;padding:6px 0;cursor:pointer}
-.chk input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;margin:0;padding:0;border:2px solid var(--hot);border-radius:5px;background:#302025;cursor:pointer}
-.chk input:checked{background:#c51c34 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat}
+.chk input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;margin:0;padding:0;border:2px solid var(--c);border-radius:6px;background:#241c20;cursor:pointer}
+.chk input:checked{background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23141416' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat;box-shadow:0 0 10px -1px var(--c)}
+.chk input.tick{animation:hop .45s ease}
 .ttl{min-width:0;overflow-wrap:anywhere}
 .row.done .name{text-decoration:line-through;color:var(--muted)}
 .tags{display:inline}
@@ -125,9 +195,25 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
 .zone{margin-top:18px;padding-top:12px;border-top:1px solid var(--rule)}
 .zone .btn{width:100%;margin-top:8px}
 
-@media (max-width:450px){ .wrap{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))} .card{padding:12px} .title h1{font-size:24px} #dna{width:88px;height:34px} .datebar label{font-size:.84rem} .two{grid-template-columns:1fr 90px} }
-@media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
-@media print{ body{background:#fff;color:#000} .topbar,.datebar,.days,form.add,.more,.ed,details.card,.veil,.syncwarn,#dna{display:none!important} .card{border-color:#999;background:#fff} .row.done .name,.when,.prog p,.tag{color:#444} }
+/* ---------- the party when everything is done, and the fizz from a ticked box ---------- */
+.party{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:20px;text-align:center;background:radial-gradient(circle at 50% 38%,#5a1220 0,#2a0d14 42%,#0d0d0f 100%)}
+.party::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:var(--hex)}
+.party-in{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;max-width:520px}
+.helix.big{--amp:72px;--dot:17px;--spin:3s;--lit:1;filter:drop-shadow(0 0 14px rgba(255,255,255,.4))}
+.helix.big .rung b{width:4px;margin-left:-2px}
+.party h2{margin-top:14px;font:800 5rem/1 var(--mono);color:#7dffb0;text-shadow:0 0 24px rgba(125,255,176,.85)}
+.party p{margin:10px 0 20px;font-size:1.25rem;font-weight:700}
+.btn.big{min-height:56px;padding:0 30px;border-radius:999px;font-size:1.15rem;box-shadow:0 0 20px rgba(255,89,105,.6)}
+.bit{position:fixed;z-index:30;border-radius:50%;pointer-events:none}
+.bit.pop{width:10px;height:10px;margin:-5px 0 0 -5px;animation:burst .8s ease-out forwards}
+.bit.rise{position:absolute;bottom:-34px;background:none;animation:rise 4s linear infinite}
+@keyframes burst{0%{transform:translate(0,0) scale(.4);opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.2);opacity:0}}
+@keyframes rise{0%{transform:translateY(0) scale(.7);opacity:0}12%{opacity:.9}100%{transform:translateY(calc(-100vh - 80px)) scale(1.15);opacity:.5}}
+
+@media (min-width:700px){ .helix{--amp:48px;--dot:14px} .helix.big{--amp:88px;--dot:20px} }
+@media (max-width:450px){ .wrap{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))} .card{padding:12px} .title h1{font-size:27px} .read{min-width:80px} .read b{font-size:1.5rem} .party h2{font-size:4.2rem} .datebar label{font-size:.84rem} .two{grid-template-columns:1fr 90px} }
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{transition:none!important;animation:none!important} .bit{display:none} }
+@media print{ body{background:#fff;color:#000} body::before,.topbar,.datebar,.days,form.add,.more,.ed,details.card,.veil,.syncwarn,.helix,.track,.mini,.party,.bit{display:none!important} .read{border:0;background:none;box-shadow:none;color:#000} .card{border-color:#999;background:#fff} .row.done .name,.when,.prog p,.tag{color:#444} }
 </style>
 </head>
 <body>
@@ -139,7 +225,19 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
     <p class="sync wait" id="sync-chip"><span class="led" aria-hidden="true"></span><span id="sync-text"></span></p>
   </div>
   <header class="head">
-    <div class="title"><h1>Thermo to do</h1><small id="ver"></small><svg id="dna" viewBox="0 0 120 44" aria-hidden="true"></svg></div>
+    <div class="title"><h1>Thermo to do</h1><small id="ver"></small></div>
+    <div class="helix" id="dna" aria-hidden="true"></div>
+    <div class="prog" id="prog">
+      <p class="read" id="read" aria-hidden="true"><b id="pct"></b><span id="togo"></span></p>
+      <div class="track" aria-hidden="true">
+        <div class="bar"><div class="fill" id="fill"></div></div>
+        <span class="mile m1" data-at="25" style="left:25%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11h4v5a2 2 0 0 1-4 0z" fill="currentColor" stroke="none" opacity=".55"/><path d="M8.5 3h7M10 3v13a2 2 0 0 0 4 0V3"/></svg></span>
+        <span class="mile m2" data-at="50" style="left:50%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.4 15h9.2l1.9 3.4a1.4 1.4 0 0 1-1.2 2.1H6.7a1.4 1.4 0 0 1-1.2-2.1z" fill="currentColor" stroke="none" opacity=".55"/><path d="M8.5 3h7M10 3v5.5l-4.7 8.7a2.4 2.4 0 0 0 2.1 3.5h9.2a2.4 2.4 0 0 0 2.1-3.5L14 8.5V3"/></svg></span>
+        <span class="mile m3" data-at="75" style="left:75%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="9.8" ry="3.9"/><ellipse cx="12" cy="12" rx="9.8" ry="3.9" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.8" ry="3.9" transform="rotate(120 12 12)"/></svg></span>
+        <span class="mile m4" data-at="100" style="left:100%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" fill="currentColor" fill-opacity=".35"/><path d="M9.5 18.5h5M10.5 21h3"/></svg></span>
+      </div>
+    </div>
+    <p class="say" aria-live="polite"><span id="prog-text"></span><span class="cheer" id="cheer"></span></p>
     <div class="datebar">
       <button type="button" id="today">Today</button>
       <label for="date">Jump to date <input type="date" id="date"></label>
@@ -151,15 +249,12 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
     </div>
   </header>
   <p class="when" id="when"></p>
-  <div class="prog" id="prog">
-    <div class="bar" aria-hidden="true"><div class="fill" id="fill"></div></div>
-    <p aria-live="polite"><span id="prog-text"></span><b id="pct"></b></p>
-  </div>
+  <div class="mini" id="mini" aria-hidden="true" hidden><span class="bar"><span class="fill" id="mini-fill"></span></span><b id="mini-n"></b></div>
   <div class="syncwarn" id="sync-warn" role="status" hidden>This device cannot reach the shared list right now. Changes made here are kept on this device and are sent as soon as it can.</div>
   <div class="warn" id="warn" hidden></div>
 
   <section class="card" id="sec-p">
-    <h2>Tasks<span class="count" id="count-p"></span></h2>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3h7M10 3v5.5l-4.7 8.7a2.4 2.4 0 0 0 2.1 3.5h9.2a2.4 2.4 0 0 0 2.1-3.5L14 8.5V3M7.5 15h9"/></svg>Tasks<span class="count" id="count-p"></span></h2>
     <ul class="list" id="list-p"></ul>
     <p class="empty" id="empty-p" hidden></p>
     <p class="note" id="note-p" hidden></p>
@@ -172,7 +267,7 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
   </section>
 
   <section class="card" id="sec-r">
-    <h2>Daily routines<span class="count" id="count-r"></span></h2>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="9.8" ry="3.9"/><ellipse cx="12" cy="12" rx="9.8" ry="3.9" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.8" ry="3.9" transform="rotate(120 12 12)"/></svg>Daily routines<span class="count" id="count-r"></span></h2>
     <ul class="list" id="list-r"></ul>
     <p class="empty" id="empty-r" hidden></p>
     <form class="add" id="add-r" autocomplete="off">
@@ -205,6 +300,15 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
   </details>
 
   <p class="foot" id="foot"></p>
+</div>
+
+<div class="party" id="party" role="dialog" aria-modal="true" aria-labelledby="party-h" hidden>
+  <div class="party-in">
+    <div class="helix big" id="party-dna" aria-hidden="true"></div>
+    <h2 id="party-h">100%</h2>
+    <p id="party-text"></p>
+    <button type="button" class="btn big" id="party-ok">Back to the lab</button>
+  </div>
 </div>
 
 <div class="veil" id="veil" hidden>
@@ -245,7 +349,7 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
 (function () {
   'use strict';
   // Raise this on every publish (the date, then a counter). It shows at the foot of the page.
-  var VERSION = '2026.12.08.1';
+  var VERSION = '2026.12.08.2';
   var APP = 'thermo-to-do';
   var KEY = 'thermo:data';             // where the list is kept in this browser
   var ZONE = 'America/New_York';      // the calendar the planner lives by, wherever the phone is
@@ -379,28 +483,115 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
   // ---------- drawing ----------
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   var keepFocus = null;      // which checkbox to put the keyboard back on after a redraw
-  // ---------- the score: a bar, a percent, and the helix in the corner lighting up rung by rung ----------
-  var RUNGS = 20, dna = $('#dna');
-  (function () {
-    var NS = 'http://www.w3.org/2000/svg';
-    for (var i = 0; i < RUNGS; i++) {
-      var x = 3 + i * 6, a = Math.round((22 + 17 * Math.sin(i * Math.PI / 6)) * 10) / 10, b = Math.round((44 - a) * 10) / 10, g = document.createElementNS(NS, 'g');
-      [['line', {x1: x, x2: x, y1: a, y2: b, stroke: '#573239'}], ['circle', {cx: x, cy: a, r: 2.5, fill: '#ff5969'}], ['circle', {cx: x, cy: b, r: 2.5, fill: '#ffd3d7'}]].forEach(function (p) {
-        var n = document.createElementNS(NS, p[0]); Object.keys(p[1]).forEach(function (k) { n.setAttribute(k, p[1][k]); }); g.append(n);
-      });
-      dna.append(g);
+  // ---------- the score: a turning DNA helix that lights up pair by pair, a readout, four prizes, and a party at 100% ----------
+  var RUNGS = 24, COLORS = ['#ff5969', '#35e0ff', '#ffd84a', '#5fe38f'];      // the four base colors: A, T, G, C
+  var PAIRS = [[0, 1], [2, 3], [1, 0], [3, 2]];                                // A-T, G-C, T-A, C-G
+  var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Builds a helix of n rungs in a box: the two strands, drawn once as waves, and a base pair for every rung.
+  // One turn is 12 rungs. The style sheet does the moving: the waves slide left one turn while every dot goes once round.
+  // --y is where a rung sits when nothing moves.
+  function helix(box, n) {
+    var NS = 'http://www.w3.org/2000/svg', d = ['', ''];
+    for (var x = 0; x <= n + 12; x += 0.25) {
+      var y = -Math.cos((x - 0.5) * Math.PI / 6);
+      d[0] += (x ? 'L' : 'M') + x + ' ' + y.toFixed(3); d[1] += (x ? 'L' : 'M') + x + ' ' + (-y).toFixed(3);
     }
-  })();
-  function score(got, total) {
-    var all = total > 0 && got === total;
-    var pct = all ? 100 : got ? Math.max(1, Math.floor(100 * got / total)) : 0;       // 100 only when every box is ticked
-    $('#fill').style.width = (total ? 100 * got / total : 0).toFixed(1) + '%';
-    $('#prog-text').textContent = total ? (all ? 'All ' + total + ' done' : got + ' of ' + total + ' done') : 'Nothing on this date';
-    $('#pct').textContent = total ? pct + '%' : '';
-    $('#prog').classList.toggle('all', all);
-    var lit = total ? Math.floor(RUNGS * got / total) : RUNGS;                          // a day with nothing on it shows the whole helix
-    [].forEach.call(dna.childNodes, function (g, i) { g.setAttribute('opacity', i < lit ? '1' : '.3'); });
+    ['strands', 'strands on'].forEach(function (cls) {
+      var w = el('span', cls), svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 -1.4 ' + (n + 12) + ' 2.8'); svg.setAttribute('preserveAspectRatio', 'none');
+      svg.style.cssText = 'width:' + ((n + 12) / n * 100).toFixed(3) + '%;--shift:-' + (1200 / (n + 12)).toFixed(3) + '%';
+      d.forEach(function (path) { var q = document.createElementNS(NS, 'path'); q.setAttribute('d', path); q.setAttribute('vector-effect', 'non-scaling-stroke'); svg.append(q); });
+      w.append(svg); box.append(w);
+    });
+    for (var i = 0; i < n; i++) {
+      var r = el('i', 'rung'), p = PAIRS[i % 4];
+      r.style.cssText = '--i:' + i + ';--a:' + COLORS[p[0]] + ';--b:' + COLORS[p[1]] + ';--y:' + Math.cos(i * Math.PI / 6).toFixed(3);
+      r.append(el('b'));
+      box.append(r);
+    }
   }
+  var dna = $('#dna'), mini = $('#mini'), wrap = $('#wrap'), miles = [].slice.call(document.querySelectorAll('.mile'));
+  var scoreDay = null, lastShare = 0, tapAt = 0, away = false;
+  helix(dna, RUNGS);
+  function cheerFor(got, total) {
+    var left = total - got, share = total ? got / total : 0;
+    if (!total) return 'The lab is quiet today.';
+    if (!got) return 'Start the experiment!';
+    if (!left) return 'Eureka! Experiment complete.';
+    if (left === 1) return 'One more test to run!';
+    return share >= 0.75 ? 'Results look promising!' : share >= 0.5 ? 'Halfway to the breakthrough!' : share >= 0.25 ? 'The reaction has started!' : 'Warming up the lab!';
+  }
+  function bump(e) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+  function score(got, total) {
+    var all = total > 0 && got === total, share = total ? got / total : 1;
+    var first = scoreDay !== view; scoreDay = view;                                   // a different day: just show it, nothing to celebrate
+    var pct = all ? 100 : got ? Math.max(1, Math.floor(100 * got / total)) : 0;       // 100 only when every box is ticked
+    wrap.style.setProperty('--p', (total ? got / total : 0).toFixed(3));
+    $('#fill').style.width = $('#mini-fill').style.width = (total ? 100 * got / total : 0).toFixed(1) + '%';
+    $('#prog-text').textContent = total ? (all ? 'All ' + total + ' done' : got + ' of ' + total + ' done') : 'Nothing on this date';
+    $('#pct').textContent = $('#mini-n').textContent = total ? pct + '%' : '';
+    $('#togo').textContent = !total ? '' : all ? 'complete' : (total - got) + ' to go';
+    $('#cheer').textContent = cheerFor(got, total);
+    $('#prog').classList.toggle('all', all); $('#prog').classList.toggle('none', !total);
+    // the helix: one base pair lights up for every twenty-fourth of the day's work, from the left. A day with nothing on it shows it whole
+    var lit = !total || all ? RUNGS : got ? Math.max(1, Math.floor(RUNGS * got / total)) : 0;
+    [].forEach.call(dna.querySelectorAll('.rung'), function (r, i) { r.classList.toggle('lit', i < lit); });
+    dna.style.setProperty('--lit', (lit / RUNGS).toFixed(4));
+    dna.classList.toggle('all', all);
+    miles.forEach(function (m) {
+      var at = Number(m.dataset.at) / 100, on = total > 0 && share >= at;
+      m.classList.toggle('new', on && !first && lastShare < at);                      // a prize hops when it is won
+      m.classList.toggle('got', on);
+    });
+    mini.hidden = !(away && total);
+    if (!first && share !== lastShare) { bump($('#read')); bump(mini); }
+    if (all && !first && lastShare < 1 && Date.now() - tapAt < 3000) party(total);    // only for a box ticked on this device, not for news from another one
+    lastShare = share;
+  }
+  // the small score shows when the big one is off the screen, and the helix rests while nobody can see it
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(function (es) { away = !es[es.length - 1].isIntersecting; mini.hidden = !(away && $('#pct').textContent); }).observe($('#prog'));
+    new IntersectionObserver(function (es) { dna.classList.toggle('rest', !es[es.length - 1].isIntersecting); }).observe(dna);
+  }
+
+  // ---------- little rewards ----------
+  function burst(x, y) {                                       // a fizz of bubbles from a box when it is ticked
+    if (calm) return;
+    for (var i = 0; i < 12; i++) (function (s) {
+      var a = i / 12 * 6.283 + Math.random() * 0.5, d = 36 + Math.random() * 44;
+      s.style.cssText = 'left:' + x + 'px;top:' + y + 'px;background:' + COLORS[i % 4] + ';--dx:' + Math.round(Math.cos(a) * d) + 'px;--dy:' + Math.round(Math.sin(a) * d - 22) + 'px';
+      document.body.append(s);
+      setTimeout(function () { s.remove(); }, 1000);
+    })(el('i', 'bit pop'));
+  }
+  // heard on the way down, before the list is redrawn, while the box is still where the finger was
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.matches || !t.matches('.chk input')) return;
+    tapAt = Date.now();
+    if (t.checked) { var r = t.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); }
+  }, true);
+  var partyBox = $('#party');
+  function party(n) {                                          // everything is done: the whole screen celebrates
+    var big = $('#party-dna');
+    if (!big.firstChild) { helix(big, 16); [].forEach.call(big.querySelectorAll('.rung'), function (r) { r.classList.add('lit'); }); }
+    $('#party-text').textContent = 'Eureka! ' + (n === 1 ? 'It is done.' : 'All ' + n + ' done.');
+    if (!calm) for (var i = 0; i < 30; i++) {
+      var s = el('i', 'bit rise'), w = 8 + Math.round(Math.random() * 16);
+      s.style.cssText = 'left:' + Math.round(Math.random() * 100) + '%;width:' + w + 'px;height:' + w + 'px;border:2px solid ' + COLORS[i % 4] + ';animation-duration:' + (2.6 + Math.random() * 2.6).toFixed(2) + 's;animation-delay:-' + (Math.random() * 5).toFixed(2) + 's';
+      partyBox.append(s);
+    }
+    partyBox.hidden = false;
+    setTimeout(function () { if (!partyBox.hidden) $('#party-ok').focus(); }, 60);
+  }
+  function endParty() {
+    if (partyBox.hidden) return;
+    partyBox.hidden = true;
+    [].slice.call(partyBox.querySelectorAll('.bit')).forEach(function (b) { b.remove(); });
+  }
+  $('#party-ok').addEventListener('click', endParty);
+  partyBox.addEventListener('click', function (e) { if (e.target === partyBox) endParty(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') endParty(); });
   function render() {
     var it = itemsFor(view), D = view;
     $('#date').value = D;
@@ -481,7 +672,7 @@ textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
     $('#last-backup').textContent = S.tasks.length ? (isDate(lb) ? 'Last backup: ' + longDate(lb) + '.' : 'No backup saved yet. One tap below keeps your list safe.') : 'The list is empty. Add tasks above, or import a backup below.';
     $('#foot').textContent = 'Version ' + VERSION; $('#ver').textContent = 'v' + VERSION;
 
-    if (keepFocus) { var f = document.querySelector('input[data-key="' + keepFocus + '"]'); if (f) f.focus(); keepFocus = null; }
+    if (keepFocus) { var f = document.querySelector('input[data-key="' + keepFocus + '"]'); if (f) { f.focus(); if (f.checked) f.classList.add('tick'); } keepFocus = null; }
   }
 
   // ---------- changing things ----------

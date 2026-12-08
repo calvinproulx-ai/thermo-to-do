@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thermo To Do</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Thermo To Do">
+<meta name="theme-color" content="#141416">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23141416'/><rect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%23e33e4e' stroke-width='4'/><path d='M18 33l10 10 19-22' fill='none' stroke='%23ff5969' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+/* ---------- colors: change them here, not on single rules. One dark set, as in Tay's own template. ---------- */
+:root{
+  --bg:#141416; --card:#1e1d20; --field:#242126; --line:#51363b; --rule:#343036; --edge:#896069;
+  --red:#e33e4e; --deep:#b5182b; --hot:#ff5969; --glow:#ff7785; --pale:#ffd3d7;
+  --ink:#ffffff; --muted:#d0c7ca; --ok:#5fd68d; --amber:#ffb454;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:850px;margin:0 auto;padding:14px max(20px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+h1,h2{margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--field);border:1px solid var(--edge);border-radius:7px;padding:9px}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:hover{background:#67323b}
+button,label,input,select,summary,a{touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#a99ea2}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nojs{margin:16px;padding:16px;border-radius:10px;background:var(--card);border:1px solid var(--red)}
+
+/* ---------- top bar: the way home, and what sync is doing ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin-bottom:8px}
+.home{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px 0 9px;border:1px solid var(--edge);border-radius:999px;background:var(--field);font-size:.86rem;font-weight:600;color:var(--ink);text-decoration:none}
+.home:hover{background:#67323b}
+.home span{font-size:1.3em;line-height:1;margin-top:-2px}
+.sync{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:.82rem;color:var(--muted);white-space:nowrap}
+.led{flex:none;width:9px;height:9px;border-radius:50%;background:var(--amber)}
+.sync.ok .led{background:var(--ok)}
+.sync.off .led{background:var(--hot)}
+.syncwarn,.warn{margin:14px 0 0;padding:11px 13px;border:1px solid var(--glow);border-radius:10px;background:#3a1a20;font-weight:600}
+
+/* ---------- header: title, helix, day picker ---------- */
+.head{border-bottom:2px solid var(--red);padding-bottom:16px}
+.title{display:flex;align-items:center;gap:10px}
+.title h1{font-size:28px}
+.title small{color:var(--muted);font-size:.72rem}
+/* the helix in the corner is the score: its rungs light up from left to right as boxes get ticked */
+#dna{margin-left:auto;flex:none;width:110px;height:42px}
+#dna g{transition:opacity .4s ease}
+.datebar{display:flex;align-items:center;gap:10px;margin-top:12px}
+.datebar label{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:.92rem}
+.datebar input{min-width:0;min-height:42px}
+.datebar button{min-height:42px}
+.days{display:flex;align-items:stretch;gap:8px;margin-top:12px}
+.days .nav{flex:none;width:40px;font-size:1.3rem;line-height:1;padding:0 0 3px}
+.week{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;flex:1;min-width:0}
+.week button{position:relative;min-height:50px;padding:7px 2px;font-size:13px;line-height:1.25}
+.week strong{display:block;font-size:16px}
+.week .sel{background:var(--deep);border-color:var(--glow)}
+.week .dot{position:absolute;top:5px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--hot)}
+.week .sel .dot{background:var(--pale)}
+.when{margin:14px 0 0;color:var(--muted)}
+
+/* ---------- the score ---------- */
+.prog{display:flex;align-items:center;gap:12px;margin-top:10px}
+.bar{flex:1;height:12px;border:1px solid var(--line);border-radius:999px;background:var(--field);overflow:hidden}
+.fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--deep),var(--hot));transition:width .35s ease}
+.prog p{margin:0;font-size:.92rem;color:var(--muted);white-space:nowrap}
+.prog b{margin-left:8px;font-size:1.1rem;color:var(--ink)}
+.prog.all .fill{background:linear-gradient(90deg,var(--hot),var(--pale))}
+
+/* ---------- sections and rows ---------- */
+.card{margin:16px 0;padding:15px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.card h2{display:flex;align-items:baseline;gap:10px;font-size:20px;margin-bottom:8px}
+.card h2 .count{margin-left:auto;font-size:.82rem;font-weight:400;color:var(--muted);white-space:nowrap}
+.note{margin:8px 0 0;font-size:.86rem;color:var(--muted)}
+ul.list{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule)}
+.chk{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:46px;padding:6px 0;cursor:pointer}
+.chk input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;margin:0;padding:0;border:2px solid var(--hot);border-radius:5px;background:#302025;cursor:pointer}
+.chk input:checked{background:#c51c34 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat}
+.ttl{min-width:0;overflow-wrap:anywhere}
+.row.done .name{text-decoration:line-through;color:var(--muted)}
+.tags{display:inline}
+.tag{margin-left:8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.tag.late{color:var(--glow)}
+.ed{flex:none;min-height:34px;padding:6px 10px;font-size:12px}
+.empty{margin:6px 0 2px;color:var(--muted)}
+
+/* ---------- adding ---------- */
+form.add{display:flex;gap:8px;margin-top:14px}
+form.add input{flex:1;min-width:0;min-height:44px}
+.btn{min-height:44px;padding:9px 14px;background:var(--deep);border-color:var(--glow);font-weight:600}
+.btn:hover{background:#cf2338}
+.btn.pink{background:var(--deep)}
+.btn.plain{background:var(--field);border-color:var(--edge);font-weight:400}
+.btn.plain:hover{background:#67323b}
+.btn.danger{background:transparent;border-color:var(--hot);color:var(--glow)}
+.more{min-height:44px;margin-top:4px;padding:8px 2px;border:0;background:none;font-size:.88rem;color:var(--glow);text-decoration:underline}
+.more:hover{background:none}
+
+/* ---------- backup and import ---------- */
+details.card>summary{font-size:1rem;font-weight:600;color:var(--muted);cursor:pointer;padding:4px 0}
+details.card{padding-top:10px;padding-bottom:10px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts .btn{flex:1 1 140px}
+textarea{width:100%;min-height:96px;margin-top:10px;font-size:16px}
+.msg{margin:10px 0 0;font-weight:600;color:var(--ok)}
+.msg.bad{color:var(--glow)}
+.foot{margin:6px 0 0;font-size:.82rem;color:var(--muted);text-align:center}
+
+/* ---------- the edit sheet ---------- */
+.veil{position:fixed;top:0;right:0;bottom:0;left:0;z-index:10;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.66)}
+.sheet{width:100%;max-width:640px;max-height:92vh;overflow:auto;margin:0;padding:18px max(18px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));border:1px solid var(--line);border-bottom:0;border-top:3px solid var(--red);border-radius:14px 14px 0 0;background:var(--card)}
+.sheet h2{font-size:1.3rem;margin-bottom:6px}
+.sheet label{display:block;margin-top:12px;font-size:.88rem;color:var(--muted)}
+.sheet input[type=text],.sheet input[type=date],.sheet input[type=number],.sheet select{display:block;width:100%;min-height:46px;margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:end}
+.sheet .acts{margin-top:18px}
+.zone{margin-top:18px;padding-top:12px;border-top:1px solid var(--rule)}
+.zone .btn{width:100%;margin-top:8px}
+
+@media (max-width:450px){ .wrap{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))} .card{padding:12px} .title h1{font-size:24px} #dna{width:88px;height:34px} .datebar label{font-size:.84rem} .two{grid-template-columns:1fr 90px} }
+@media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
+@media print{ body{background:#fff;color:#000} .topbar,.datebar,.days,form.add,.more,.ed,details.card,.veil,.syncwarn,#dna{display:none!important} .card{border-color:#999;background:#fff} .row.done .name,.when,.prog p,.tag{color:#444} }
+</style>
+</head>
+<body>
+<noscript><p class="nojs">This planner needs JavaScript to show and check off tasks. Open this page in Safari or Chrome, not in a file preview.</p></noscript>
+
+<div class="wrap" id="wrap">
+  <div class="topbar">
+    <a class="home" href="https://calvinproulx-ai.github.io/family-hq/"><span aria-hidden="true">‹</span>Family HQ</a>
+    <p class="sync wait" id="sync-chip"><span class="led" aria-hidden="true"></span><span id="sync-text"></span></p>
+  </div>
+  <header class="head">
+    <div class="title"><h1>Thermo to do</h1><small id="ver"></small><svg id="dna" viewBox="0 0 120 44" aria-hidden="true"></svg></div>
+    <div class="datebar">
+      <button type="button" id="today">Today</button>
+      <label for="date">Jump to date <input type="date" id="date"></label>
+    </div>
+    <div class="days">
+      <button type="button" class="nav" id="prev" aria-label="Previous day">‹</button>
+      <div class="week" id="week"></div>
+      <button type="button" class="nav" id="next" aria-label="Next day">›</button>
+    </div>
+  </header>
+  <p class="when" id="when"></p>
+  <div class="prog" id="prog">
+    <div class="bar" aria-hidden="true"><div class="fill" id="fill"></div></div>
+    <p aria-live="polite"><span id="prog-text"></span><b id="pct"></b></p>
+  </div>
+  <div class="syncwarn" id="sync-warn" role="status" hidden>This device cannot reach the shared list right now. Changes made here are kept on this device and are sent as soon as it can.</div>
+  <div class="warn" id="warn" hidden></div>
+
+  <section class="card" id="sec-p">
+    <h2>Tasks<span class="count" id="count-p"></span></h2>
+    <ul class="list" id="list-p"></ul>
+    <p class="empty" id="empty-p" hidden></p>
+    <p class="note" id="note-p" hidden></p>
+    <form class="add" id="add-p" autocomplete="off">
+      <label class="sr" for="p-title">New task</label>
+      <input type="text" id="p-title" maxlength="200" placeholder="New task for this date" enterkeyhint="done">
+      <button class="btn" type="submit">Add task</button>
+    </form>
+    <button type="button" class="more" id="more-p">Pick another day or make it repeat</button>
+  </section>
+
+  <section class="card" id="sec-r">
+    <h2>Daily routines<span class="count" id="count-r"></span></h2>
+    <ul class="list" id="list-r"></ul>
+    <p class="empty" id="empty-r" hidden></p>
+    <form class="add" id="add-r" autocomplete="off">
+      <label class="sr" for="r-title">New daily routine</label>
+      <input type="text" id="r-title" maxlength="200" placeholder="New daily routine" enterkeyhint="done">
+      <button class="btn plain" type="submit">Add routine</button>
+    </form>
+  </section>
+
+  <details class="card" id="tools">
+    <summary>Backup and import</summary>
+    <p class="note" id="where">The list is shared through a Google Sheet, and this browser keeps a working copy. A backup is a spare copy to keep somewhere else. Importing one replaces the shared list on every device.</p>
+    <p class="note" id="last-backup"></p>
+    <div class="acts">
+      <button type="button" class="btn" id="export">Save a backup</button>
+      <button type="button" class="btn plain" id="copy">Copy backup</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn plain" id="pick">Import from a file</button>
+      <input type="file" id="file" accept=".json,application/json,text/plain" hidden>
+    </div>
+    <label class="sr" for="paste">Backup text</label>
+    <textarea id="paste" placeholder="Or paste a backup here" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="acts"><button type="button" class="btn plain" id="import-paste">Import what I pasted</button></div>
+    <div id="confirm" hidden>
+      <p class="msg bad" id="confirm-text"></p>
+      <div class="acts"><button type="button" class="btn pink" id="confirm-yes">Replace my list</button><button type="button" class="btn plain" id="confirm-no">Keep my list</button></div>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+  </details>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<div class="veil" id="veil" hidden>
+  <form class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-h" autocomplete="off">
+    <h2 id="sh-h"></h2>
+    <p class="note" id="sh-info" hidden></p>
+    <label for="sh-title">What</label>
+    <input type="text" id="sh-title" maxlength="200" required>
+    <label for="sh-date" id="sh-date-l">Day</label>
+    <input type="date" id="sh-date" required>
+    <div id="sh-rep">
+      <div class="two">
+        <div><label for="sh-unit">Repeats</label>
+          <select id="sh-unit">
+            <option value="">Does not repeat</option>
+            <option value="day">Daily</option>
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+            <option value="year">Yearly</option>
+          </select></div>
+        <div id="sh-n-box"><label for="sh-n" id="sh-n-l">How many</label><input type="number" id="sh-n" min="1" max="3650" step="1" inputmode="numeric" value="1"></div>
+      </div>
+      <p class="note" id="sh-rep-note" hidden></p>
+    </div>
+    <div class="acts">
+      <button class="btn" type="submit">Save</button>
+      <button class="btn plain" type="button" id="sh-cancel">Cancel</button>
+    </div>
+    <div class="zone" id="sh-zone">
+      <button class="btn plain" type="button" id="sh-skip">Skip just this one</button>
+      <button class="btn plain" type="button" id="sh-stop"></button>
+      <button class="btn danger" type="button" id="sh-del">Delete</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // Raise this on every publish (the date, then a counter). It shows at the foot of the page.
+  var VERSION = '2026.12.08.1';
+  var APP = 'thermo-to-do';
+  var KEY = 'thermo:data';             // where the list is kept in this browser
+  var ZONE = 'America/New_York';      // the calendar the planner lives by, wherever the phone is
+  var UNITS = ['day', 'week', 'month', 'year'];
+  var $ = function (s) { return document.querySelector(s); };
+
+  // ---------- dates: plain YYYY-MM-DD text; arithmetic in UTC so daylight saving never moves a day ----------
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
+  function parts(s) { return s.split('-').map(Number); }
+  function utc(s) { var p = parts(s); return Date.UTC(p[0], p[1] - 1, p[2]); }
+  function fromUtc(t) { var d = new Date(t); return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); }
+  function addDays(s, n) { return fromUtc(utc(s) + n * 86400000); }
+  function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && s >= '1900-01-01' && s <= '2999-12-31' && fromUtc(utc(s)) === s; }
+  function lastDay(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+  // today's date in New York
+  function nyToday() {
+    try {
+      var o = {};
+      new Intl.DateTimeFormat('en-US', {timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date())
+        .forEach(function (p) { o[p.type] = p.value; });
+      var s = o.year + '-' + o.month + '-' + o.day;
+      if (isDate(s)) return s;
+    } catch (e) {}
+    var d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());   // very old browsers: the phone's own date
+  }
+  function fmt(s, o) { o.timeZone = 'UTC'; return new Date(utc(s)).toLocaleDateString('en-US', o); }
+  function longDate(s) { return fmt(s, {weekday: 'long', month: 'long', day: 'numeric', year: s.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'}); }
+  function shortDate(s) { return fmt(s, {weekday: 'short', month: 'short', day: 'numeric', year: s.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'}); }
+
+  // ---------- repeating tasks ----------
+  // The k-th time a repeating priority comes up; k = 0 is its start day. Completing one late never moves the others.
+  function occurrence(t, k) {
+    var r = t.repeat, p = parts(t.start), y, m;
+    if (r.unit === 'day') return addDays(t.start, k * r.n);
+    if (r.unit === 'week') return addDays(t.start, 7 * k * r.n);
+    if (r.unit === 'month') { var q = p[1] - 1 + k * r.n; y = p[0] + Math.floor(q / 12); m = q % 12 + 1; return iso(y, m, Math.min(p[2], lastDay(y, m))); }
+    y = p[0] + k * r.n; return iso(y, p[1], Math.min(p[2], lastDay(y, p[1])));
+  }
+  // every time it comes up, from its start day through `until`
+  function occurrencesUntil(t, until) {
+    var out = [], lim = t.end && t.end < until ? t.end : until;
+    for (var k = 0; k < 4000; k++) { var o = occurrence(t, k); if (o > lim) break; out.push(o); }
+    return out;
+  }
+  function repeatText(r) {
+    return r.n === 1 ? 'Every ' + r.unit : 'Every ' + r.n + ' ' + r.unit + 's';
+  }
+
+  // ---------- what shows on a day ----------
+  // A priority due on `due`, finished on `done` (or not), seen on day D when today is T:
+  //   a day still to come shows only what is due that very day;
+  //   today and past days show everything that was still open that day, so unfinished ones carry forward until they are done.
+  // Returns nothing (not shown), 'open', 'done' (finished that day) or 'later' (was open that day, finished after).
+  function priorityOn(due, done, D, T) {
+    if (D > T) return due === D ? (done ? 'done' : 'open') : null;
+    if (due > D) return null;
+    if (!done) return 'open';
+    var shown = done > due ? done : due;            // finished ahead of time counts on its own day
+    return shown === D ? 'done' : shown > D ? 'later' : null;
+  }
+  function itemsFor(D) {
+    var pri = [], rou = [];
+    S.tasks.forEach(function (t, i) {
+      var st;
+      if (t.kind === 'daily') {
+        if (t.start <= D && (!t.end || D <= t.end)) rou.push({task: t, checked: t.checks.indexOf(D) >= 0});
+      } else if (t.kind === 'once') {
+        st = priorityOn(t.start, t.done, D, today);
+        if (st) pri.push({task: t, due: t.start, state: st, done: t.done, i: i});
+      } else {
+        occurrencesUntil(t, D).forEach(function (o) {
+          if (t.skipped.indexOf(o) >= 0) return;
+          st = priorityOn(o, t.done[o] || null, D, today);
+          if (st) pri.push({task: t, due: o, state: st, done: t.done[o] || null, i: i});
+        });
+      }
+    });
+    // still to do first, in the order they were added; finished ones sink to the bottom
+    pri.sort(function (a, b) { var x = a.state === 'done', y = b.state === 'done'; return x !== y ? (x ? 1 : -1) : a.i - b.i || (a.due < b.due ? -1 : 1); });
+    return {pri: pri, rou: rou};
+  }
+
+  // ---------- the list, kept in this browser ----------
+  function newId() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+  // Checks a list read from storage or from a backup, and returns a tidy copy. Throws if it is not one of ours.
+  function clean(d) {
+    if (!d || typeof d !== 'object' || d.app !== APP || !Array.isArray(d.tasks) || d.tasks.length > 3000) throw new Error('not a backup');
+    var seen = {};
+    return {app: APP, v: 1, tasks: d.tasks.map(function (t) {
+      if (!t || typeof t !== 'object') throw new Error('bad task');
+      var title = typeof t.title === 'string' ? t.title.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 200) : '';
+      if (!title || !isDate(t.start)) throw new Error('bad task');
+      var id = typeof t.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(t.id) && !seen[t.id] ? t.id : newId();
+      seen[id] = true;
+      if (t.kind === 'once') return {id: id, kind: 'once', title: title, start: t.start, done: isDate(t.done) ? t.done : null};
+      if (t.kind === 'daily') return {id: id, kind: 'daily', title: title, start: t.start, end: isDate(t.end) ? t.end : null,
+        checks: Array.isArray(t.checks) ? uniq(t.checks.filter(isDate)).sort() : []};
+      if (t.kind === 'repeat') {
+        var r = t.repeat;
+        if (!r || UNITS.indexOf(r.unit) < 0 || typeof r.n !== 'number' || r.n < 1 || r.n > 3650 || Math.floor(r.n) !== r.n) throw new Error('bad repeat');
+        var done = {};
+        if (t.done && typeof t.done === 'object') Object.keys(t.done).forEach(function (k) { if (isDate(k) && isDate(t.done[k])) done[k] = t.done[k]; });
+        return {id: id, kind: 'repeat', title: title, start: t.start, repeat: {unit: r.unit, n: r.n}, end: isDate(t.end) ? t.end : null,
+          done: done, skipped: Array.isArray(t.skipped) ? uniq(t.skipped.filter(isDate)).sort() : []};
+      }
+      throw new Error('bad kind');
+    })};
+  }
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  };
+  var unreadable = false, saveFailed = false;
+  function load() {
+    var raw = store.get(KEY);
+    if (raw) {
+      try { return clean(JSON.parse(raw)); }
+      catch (e) { unreadable = true; store.set(KEY + ':unreadable', raw); }   // keep what was there; never write over it silently
+    }
+    return {app: APP, v: 1, tasks: []};
+  }
+  function saveLocal() { saveFailed = !store.set(KEY, JSON.stringify(S)); unreadable = false; }
+  function save() { saveLocal(); show('busy'); queueSync(); }       // every change is kept here first, then shared
+
+  var today = nyToday();
+  var view = today;
+  var S = load();
+
+  // ---------- drawing ----------
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var keepFocus = null;      // which checkbox to put the keyboard back on after a redraw
+  // ---------- the score: a bar, a percent, and the helix in the corner lighting up rung by rung ----------
+  var RUNGS = 20, dna = $('#dna');
+  (function () {
+    var NS = 'http://www.w3.org/2000/svg';
+    for (var i = 0; i < RUNGS; i++) {
+      var x = 3 + i * 6, a = Math.round((22 + 17 * Math.sin(i * Math.PI / 6)) * 10) / 10, b = Math.round((44 - a) * 10) / 10, g = document.createElementNS(NS, 'g');
+      [['line', {x1: x, x2: x, y1: a, y2: b, stroke: '#573239'}], ['circle', {cx: x, cy: a, r: 2.5, fill: '#ff5969'}], ['circle', {cx: x, cy: b, r: 2.5, fill: '#ffd3d7'}]].forEach(function (p) {
+        var n = document.createElementNS(NS, p[0]); Object.keys(p[1]).forEach(function (k) { n.setAttribute(k, p[1][k]); }); g.append(n);
+      });
+      dna.append(g);
+    }
+  })();
+  function score(got, total) {
+    var all = total > 0 && got === total;
+    var pct = all ? 100 : got ? Math.max(1, Math.floor(100 * got / total)) : 0;       // 100 only when every box is ticked
+    $('#fill').style.width = (total ? 100 * got / total : 0).toFixed(1) + '%';
+    $('#prog-text').textContent = total ? (all ? 'All ' + total + ' done' : got + ' of ' + total + ' done') : 'Nothing on this date';
+    $('#pct').textContent = total ? pct + '%' : '';
+    $('#prog').classList.toggle('all', all);
+    var lit = total ? Math.floor(RUNGS * got / total) : RUNGS;                          // a day with nothing on it shows the whole helix
+    [].forEach.call(dna.childNodes, function (g, i) { g.setAttribute('opacity', i < lit ? '1' : '.3'); });
+  }
+  function render() {
+    var it = itemsFor(view), D = view;
+    $('#date').value = D;
+    $('#when').textContent = fmt(D, {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
+
+    // five days: the one before the day being looked at, that day, and the three after
+    var wk = $('#week'); wk.textContent = '';
+    for (var k = -1; k <= 3; k++) (function (d) {
+      var b = el('button', (d === D ? 'sel ' : '') + (d === today ? 'now' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-label', longDate(d) + (d === today ? ', today' : ''));
+      b.setAttribute('aria-pressed', d === D ? 'true' : 'false');
+      b.append(el('span', 'dow', d === today ? 'Today' : fmt(d, {weekday: 'short'})), el('strong', 'num', fmt(d, {month: 'numeric', day: 'numeric'})));
+      if (d > today && itemsFor(d).pri.length) b.append(el('span', 'dot'));        // a day still to come that already has something set for it
+      b.addEventListener('click', function () { go(d); });
+      wk.append(b);
+    })(addDays(D, k));
+
+    // priorities
+    var lp = $('#list-p'); lp.textContent = '';
+    it.pri.forEach(function (p) {
+      var key = p.task.id + '@' + p.due, done = p.state === 'done';
+      var li = el('li', 'row' + (done ? ' done' : ''));
+      var lab = el('label', 'chk'), cb = el('input');
+      cb.type = 'checkbox'; cb.checked = done; cb.dataset.key = key;
+      cb.addEventListener('change', function () { keepFocus = key; setDone(p, cb.checked); });
+      lab.append(cb);
+      var b = el('span', 'ttl');
+      b.append(el('span', 'name', p.task.title));
+      var tags = el('span', 'tags');
+      if (p.due < D) tags.append(el('span', 'tag late', 'From ' + shortDate(p.due)));
+      if (p.state === 'later') tags.append(el('span', 'tag', 'Finished ' + shortDate(p.done > p.due ? p.done : p.due)));
+      if (done && D > today) tags.append(el('span', 'tag', 'Done early'));
+      if (p.task.kind === 'repeat') tags.append(el('span', 'tag rep', repeatText(p.task.repeat)));
+      if (tags.childNodes.length) b.append(tags);
+      var ed = el('button', 'ed', 'Edit'); ed.type = 'button'; ed.setAttribute('aria-label', 'Edit: ' + p.task.title);
+      ed.addEventListener('click', function () { openSheet({task: p.task, due: p.due}); });
+      lab.append(b); li.append(lab, ed); lp.append(li);
+    });
+    var pDone = it.pri.filter(function (p) { return p.state === 'done'; }).length;
+    $('#count-p').textContent = it.pri.length ? pDone + ' of ' + it.pri.length : '';
+    var ep = $('#empty-p'); ep.hidden = it.pri.length > 0;
+    ep.textContent = D > today ? 'No tasks set for this date yet.' : D === today ? 'No tasks for this date.' : 'No tasks on this date.';
+    var np = $('#note-p'); np.hidden = D <= today;
+    np.textContent = 'Anything still unfinished from earlier days will join this list when the day comes.';
+
+    // daily routines
+    var lr = $('#list-r'); lr.textContent = '';
+    it.rou.forEach(function (r) {
+      var key = r.task.id + '@day';
+      var li = el('li', 'row' + (r.checked ? ' done' : ''));
+      var lab = el('label', 'chk'), cb = el('input');
+      cb.type = 'checkbox'; cb.checked = r.checked; cb.dataset.key = key;
+      cb.addEventListener('change', function () { keepFocus = key; setCheck(r.task, cb.checked); });
+      lab.append(cb);
+      var b = el('span', 'ttl');
+      b.append(el('span', 'name', r.task.title));
+      if (r.task.end) { var tg = el('span', 'tags'); tg.append(el('span', 'tag', 'Stopped after ' + shortDate(r.task.end))); b.append(tg); }
+      var ed = el('button', 'ed', 'Edit'); ed.type = 'button'; ed.setAttribute('aria-label', 'Edit: ' + r.task.title);
+      ed.addEventListener('click', function () { openSheet({task: r.task}); });
+      lab.append(b); li.append(lab, ed); lr.append(li);
+    });
+    var rDone = it.rou.filter(function (r) { return r.checked; }).length;
+    $('#count-r').textContent = it.rou.length ? rDone + ' of ' + it.rou.length : '';
+    var er = $('#empty-r'); er.hidden = it.rou.length > 0;
+    er.textContent = 'No routines for this date.';
+
+    // progress
+    var total = it.pri.length + it.rou.length, got = pDone + rDone;
+    score(got, total);
+
+    // notices
+    var warn = $('#warn');
+    warn.hidden = !(saveFailed || unreadable);
+    warn.textContent = saveFailed ? 'This browser would not save the last change. Check that private browsing is off, then save a backup.'
+      : unreadable ? 'The list saved in this browser could not be read, so the page started empty. A copy was kept. Import a backup to bring your list back.' : '';
+    var lb = store.get('thermo:last-backup');
+    $('#last-backup').textContent = S.tasks.length ? (isDate(lb) ? 'Last backup: ' + longDate(lb) + '.' : 'No backup saved yet. One tap below keeps your list safe.') : 'The list is empty. Add tasks above, or import a backup below.';
+    $('#foot').textContent = 'Version ' + VERSION; $('#ver').textContent = 'v' + VERSION;
+
+    if (keepFocus) { var f = document.querySelector('input[data-key="' + keepFocus + '"]'); if (f) f.focus(); keepFocus = null; }
+  }
+
+  // ---------- changing things ----------
+  function go(D) { if (isDate(D)) { view = D; render(); } }
+  function setDone(p, on) {
+    var when = on ? (view > today ? today : view) : null;     // the day it was finished: the day being looked at, never a day still to come
+    if (p.task.kind === 'once') p.task.done = when;
+    else if (when) p.task.done[p.due] = when; else delete p.task.done[p.due];
+    save(); render();
+  }
+  function setCheck(t, on) {
+    var i = t.checks.indexOf(view);
+    if (on && i < 0) { t.checks.push(view); t.checks.sort(); }
+    if (!on && i >= 0) t.checks.splice(i, 1);
+    save(); render();
+  }
+  function tidy(s) { return String(s).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 200); }
+  $('#add-p').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var title = tidy($('#p-title').value); if (!title) return;
+    S.tasks.push({id: newId(), kind: 'once', title: title, start: view, done: null});
+    $('#p-title').value = ''; save(); render(); $('#p-title').focus();
+  });
+  $('#add-r').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var title = tidy($('#r-title').value); if (!title) return;
+    S.tasks.push({id: newId(), kind: 'daily', title: title, start: view, end: null, checks: []});
+    $('#r-title').value = ''; save(); render(); $('#r-title').focus();
+  });
+  $('#more-p').addEventListener('click', function () { openSheet({fresh: 'once', title: tidy($('#p-title').value)}); });
+  $('#prev').addEventListener('click', function () { go(addDays(view, -1)); });
+  $('#next').addEventListener('click', function () { go(addDays(view, 1)); });
+  $('#today').addEventListener('click', function () { go(today); });
+  $('#date').addEventListener('change', function () { if (isDate(this.value)) go(this.value); else this.value = view; });
+
+  // ---------- the edit sheet (also used for a new task with a day or a repeat) ----------
+  var cur = null, lastFocus = null, delArmed = false;
+  function openSheet(c) {
+    cur = c; lastFocus = document.activeElement; delArmed = false;
+    var t = c.task, isNew = !t, kind = t ? t.kind : c.fresh, routine = kind === 'daily';
+    $('#sh-h').textContent = (isNew ? 'New ' : 'Change ') + (routine ? 'routine' : 'task');
+    $('#sh-title').value = t ? t.title : c.title || '';
+    $('#sh-date').value = t ? t.start : view;
+    $('#sh-date-l').textContent = routine ? 'Starts' : kind === 'repeat' ? 'First day' : 'Day';
+    $('#sh-rep').hidden = routine;
+    $('#sh-unit').value = kind === 'repeat' ? t.repeat.unit : '';
+    $('#sh-n').value = kind === 'repeat' ? t.repeat.n : 1;
+    var info = $('#sh-info'); info.hidden = true;
+    if (kind === 'repeat' && c.due) { info.hidden = false; info.textContent = 'This one was due ' + longDate(c.due) + '. ' + repeatText(t.repeat) + (t.end ? ', stopped after ' + shortDate(t.end) : '') + '.'; }
+    if (routine && t && t.end) { info.hidden = false; info.textContent = 'This routine was stopped after ' + longDate(t.end) + '.'; }
+    $('#sh-zone').hidden = isNew;
+    $('#sh-skip').hidden = !(kind === 'repeat' && c.due);
+    var stop = $('#sh-stop');
+    stop.hidden = kind === 'once' || isNew;
+    if (t) stop.textContent = t.end ? (routine ? 'Bring this routine back' : 'Start repeating again') : (routine ? 'Stop this routine' : 'Stop repeating');
+    $('#sh-del').textContent = routine ? 'Delete it and its history' : 'Delete';
+    syncRepeat();
+    $('#veil').hidden = false; $('#wrap').inert = true; $('#wrap').setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = 'hidden';
+    $('#sh-title').focus();
+  }
+  function closeSheet() {
+    $('#veil').hidden = true; $('#wrap').inert = false; $('#wrap').removeAttribute('aria-hidden');
+    document.body.style.overflow = '';
+    cur = null;
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+  }
+  function syncRepeat() {
+    var u = $('#sh-unit').value, n = Number($('#sh-n').value) || 1;
+    $('#sh-n-box').hidden = !u;
+    $('#sh-n-l').textContent = u ? 'Every how many ' + u + 's' : 'How many';
+    var note = $('#sh-rep-note'); note.hidden = !u;
+    if (u) note.textContent = repeatText({unit: u, n: n}) + ', starting on the day above. Each time it comes up it stays on the list until it is done or skipped.';
+  }
+  $('#sh-unit').addEventListener('change', syncRepeat);
+  $('#sh-n').addEventListener('input', syncRepeat);
+  $('#sh-cancel').addEventListener('click', closeSheet);
+  $('#veil').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) closeSheet(); });
+  $('#sheet').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var title = tidy($('#sh-title').value), start = $('#sh-date').value, u = $('#sh-unit').value, n = Math.floor(Number($('#sh-n').value));
+    if (!title || !isDate(start)) return;
+    if (u && !(n >= 1 && n <= 3650)) { $('#sh-n').focus(); return; }
+    var t = cur.task;
+    if (!t) {
+      S.tasks.push(u ? {id: newId(), kind: 'repeat', title: title, start: start, repeat: {unit: u, n: n}, end: null, done: {}, skipped: []}
+                     : {id: newId(), kind: 'once', title: title, start: start, done: null});
+      $('#p-title').value = '';
+    } else if (t.kind === 'daily') {
+      t.title = title; t.start = start;
+    } else if (u) {
+      if (t.kind === 'once') { var d = {}; if (t.done) d[start] = t.done; t.kind = 'repeat'; t.done = d; t.skipped = []; t.end = null; }
+      t.title = title; t.start = start; t.repeat = {unit: u, n: n};
+    } else {
+      if (t.kind === 'repeat') {     // it becomes a one-off on the day of the one that was opened, unless another day was picked
+        if (start === t.start && cur.due) start = cur.due;
+        t.done = t.done[cur.due] || null; t.kind = 'once'; delete t.repeat; delete t.skipped; delete t.end;
+      }
+      t.title = title; t.start = start;
+    }
+    save(); closeSheet(); render();
+  });
+  $('#sh-skip').addEventListener('click', function () {
+    var t = cur.task; if (t.skipped.indexOf(cur.due) < 0) t.skipped.push(cur.due);
+    delete t.done[cur.due]; save(); closeSheet(); render();
+  });
+  $('#sh-stop').addEventListener('click', function () {
+    var t = cur.task;
+    if (t.end) t.end = null;
+    else t.end = t.kind === 'daily' ? addDays(view, -1) : view;     // a routine stops showing from the day being looked at; a repeat makes no new ones after it
+    save(); closeSheet(); render();
+  });
+  $('#sh-del').addEventListener('click', function () {
+    if (!delArmed) { delArmed = true; this.textContent = 'Tap again to delete for good'; return; }
+    var id = cur.task.id; S.tasks = S.tasks.filter(function (t) { return t.id !== id; });
+    save(); closeSheet(); render();
+  });
+
+  // ---------- backup and import ----------
+  var pending = null;
+  function say(text, bad) { var m = $('#msg'); m.textContent = text; m.className = 'msg' + (bad ? ' bad' : ''); }
+  function backupText() { return JSON.stringify({app: APP, v: 1, exported: today, tasks: S.tasks}, null, 1) + '\n'; }
+  $('#export').addEventListener('click', function () {
+    if (!S.tasks.length) { say('There is nothing to back up yet.', true); return; }
+    try {
+      var url = URL.createObjectURL(new Blob([backupText()], {type: 'application/json'}));
+      var a = el('a'); a.href = url; a.download = 'thermo-to-do-backup-' + today + '.json';
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      store.set('thermo:last-backup', today); say('Backup made. Keep the file somewhere safe, such as Files or an email to yourself.'); render();
+    } catch (e) { say('This browser could not make a file. Use "Copy backup" and paste it into a note.', true); }
+  });
+  $('#copy').addEventListener('click', function () {
+    if (!S.tasks.length) { say('There is nothing to back up yet.', true); return; }
+    var text = backupText();
+    var fallback = function () { var p = $('#paste'); p.value = text; p.focus(); p.select(); say('Could not copy by itself. The backup is in the box above: select all, then copy.', true); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { store.set('thermo:last-backup', today); say('Backup copied. Paste it into a note or an email to yourself.'); render(); }, fallback);
+    else fallback();
+  });
+  function tryImport(text) {
+    $('#confirm').hidden = true; pending = null;
+    var d;
+    try { d = clean(JSON.parse(text)); } catch (e) { say('That is not a Thermo To Do backup, so nothing was changed.', true); return; }
+    if (!S.tasks.length) { finishImport(d); return; }
+    pending = d;
+    $('#confirm-text').textContent = 'This replaces the ' + S.tasks.length + ' on this phone with the ' + d.tasks.length + ' in the backup.';
+    $('#confirm').hidden = false; say('');
+  }
+  function finishImport(d) {
+    if (S.tasks.length) store.set('thermo:before-import', JSON.stringify(S));   // one step back, just in case
+    S = d; save(); pending = null; $('#confirm').hidden = true; $('#paste').value = '';
+    say(saveFailed ? 'Imported, but this browser would not save it.' : 'Imported ' + d.tasks.length + ' tasks and routines.', saveFailed);
+    render();
+  }
+  $('#pick').addEventListener('click', function () { $('#file').click(); });
+  $('#file').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f) return;
+    if (f.size > 3000000) { say('That file is too big to be a backup.', true); return; }
+    var r = new FileReader();
+    r.onload = function () { tryImport(String(r.result)); };
+    r.onerror = function () { say('The file could not be read.', true); };
+    r.readAsText(f);
+  });
+  $('#import-paste').addEventListener('click', function () {
+    var text = $('#paste').value.trim();
+    if (!text) { say('Paste a backup into the box first.', true); return; }
+    tryImport(text);
+  });
+  $('#confirm-yes').addEventListener('click', function () { if (pending) finishImport(pending); });
+  $('#confirm-no').addEventListener('click', function () { pending = null; $('#confirm').hidden = true; say('Nothing was changed.'); });
+
+  // ---------- keeping up with the clock ----------
+  // On load, on coming back to the page and every 30 seconds: if the New York date has moved on, redraw.
+  // A page left on "today" follows to the new day; unfinished tasks carry over by the rules above, with nothing to run overnight.
+  function tick() {
+    var t = nyToday();
+    if (t === today) return;
+    var follow = view === today && !cur;
+    today = t; if (follow) view = t;
+    render();
+  }
+  setInterval(tick, 30000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick(); });
+  window.addEventListener('focus', tick);
+  window.addEventListener('pageshow', tick);
+  // another tab or window of this planner changed the list
+  window.addEventListener('storage', function (e) { if (e.key === KEY && !cur) { S = load(); readKnown(); render(); } });
+
+  // ---------- sharing the list between devices ----------
+  // The list is kept in a Google Sheet through the family's web app, one row per entry, and every browser keeps a working copy.
+  // A sync reads the Sheet, folds together what changed here and what changed elsewhere, entry by entry, and sends back only what is new.
+  // It never asks a question and never stops: if the Sheet cannot be reached, changes wait in this browser and go out the next time.
+  var API = 'https://script.google.com/macros/s/AKfycbyBN5lKj6bcXyeeNwbVkoERxZgcKDamEs_sM326OLiIuretNV1XspGPi3Uz30X0zn15KQ/exec';
+  var PLAN = 'thermo', SYNCED = 'thermo:synced';
+  var known = null;            // the Sheet's rows as this browser last saw them, {id: text}; null until this browser has synced once
+  var syncing = false, syncAgain = false, syncTimer = null, lastOk = 0, downSince = 0;
+  function readKnown() { try { var k = JSON.parse(store.get(SYNCED) || 'null'); known = k && typeof k === 'object' && !Array.isArray(k) ? k : null; } catch (e) { known = null; } }
+  readKnown();
+
+  // one entry as text, always written the same way, so two copies of the same entry compare equal
+  function pack(t) {
+    var o = {id: t.id, kind: t.kind, title: t.title, start: t.start};
+    if (t.kind === 'once') o.done = t.done || null;
+    else if (t.kind === 'daily') { o.end = t.end || null; o.checks = t.checks.slice().sort(); }
+    else {
+      o.repeat = {unit: t.repeat.unit, n: t.repeat.n}; o.end = t.end || null; o.done = {};
+      Object.keys(t.done).sort().forEach(function (k) { o.done[k] = t.done[k]; });
+      o.skipped = t.skipped.slice().sort();
+    }
+    return JSON.stringify(o);
+  }
+  // text back into an entry, checked by clean(); nothing if it is not one of ours
+  function unpack(text, id) {
+    try { var t = clean({app: APP, v: 1, tasks: [JSON.parse(text)]}).tasks[0]; return id === undefined || t.id === id ? t : null; } catch (e) { return null; }
+  }
+  // An entry changed both here (l) and in the Sheet (r) since it was last the same (b): keep both sets of changes.
+  // Where the very same thing was changed in both places, the Sheet's version stays.
+  function blend(b, l, r) {
+    if (l.kind !== b.kind || r.kind !== b.kind) return r;
+    var out = unpack(pack(r));
+    ['title', 'start', 'end'].forEach(function (k) { if (k in l && l[k] !== b[k] && r[k] === b[k]) out[k] = l[k]; });
+    function days(k) {                                                // a list of days: add what was added here, take away what was taken away here
+      var s = r[k].slice();
+      l[k].forEach(function (d) { if (b[k].indexOf(d) < 0 && s.indexOf(d) < 0) s.push(d); });
+      b[k].forEach(function (d) { var i = s.indexOf(d); if (l[k].indexOf(d) < 0 && i >= 0) s.splice(i, 1); });
+      out[k] = s.sort();
+    }
+    if (l.kind === 'once') { if (l.done !== b.done && r.done === b.done) out.done = l.done; }
+    else if (l.kind === 'daily') days('checks');
+    else {
+      days('skipped');
+      if (JSON.stringify(l.repeat) !== JSON.stringify(b.repeat) && JSON.stringify(r.repeat) === JSON.stringify(b.repeat)) out.repeat = {unit: l.repeat.unit, n: l.repeat.n};
+      Object.keys(l.done).forEach(function (k) { if (l.done[k] !== b.done[k] && r.done[k] === b.done[k]) out.done[k] = l.done[k]; });
+      Object.keys(b.done).forEach(function (k) { if (!(k in l.done) && r.done[k] === b.done[k]) delete out.done[k]; });
+    }
+    return out;
+  }
+  // Folds three lists into one. base: {id: text}, or nothing; mine: entries; rows: [{id, json}] in the Sheet's order.
+  // The result is in the Sheet's order, with entries that are new here at the end.
+  function fold(base, mine, rows) {
+    var out = [], here = {}, there = {}, bad = {}, text = {};
+    mine.forEach(function (t) { here[t.id] = t; });
+    rows.forEach(function (row) {
+      var id = row.id, r = unpack(row.json, id);
+      if (!r) { bad[id] = true; return; }                                // a row this page cannot read is left alone, never deleted
+      var rt = pack(r), l = here[id], lt = l && pack(l), b = base && base[id];
+      there[id] = true; text[id] = rt;
+      if (!l) { if (!b || b !== rt) out.push(r); }                       // new from elsewhere; or deleted here but changed elsewhere since, so it stays. Deleted here and untouched there: gone
+      else if (lt === rt) out.push(l);                                   // the same in both places
+      else if (!b || lt === b) out.push(r);                              // only the Sheet's copy changed
+      else if (rt === b) out.push(l);                                    // only this one changed
+      else { var bo = unpack(b, id); out.push(bo ? blend(bo, l, r) : r); }   // both changed
+    });
+    mine.forEach(function (t) { if (!there[t.id] && !bad[t.id] && !(base && base[t.id])) out.push(t); });   // new here. One the Sheet had and no longer has was deleted elsewhere: dropped
+    return {tasks: out, bad: bad, text: text};
+  }
+  function ask(body) {
+    var o = body ? {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(body), redirect: 'follow'} : {redirect: 'follow', cache: 'no-store'};
+    return fetch(API + (body ? '' : '?plan=' + PLAN + '&t=' + Date.now()), o).then(function (res) { return res.json(); }).then(function (d) {
+      if (!d || d.ok !== true || !Array.isArray(d.items)) throw new Error(d && d.error || 'bad answer');
+      return d.items.filter(function (x) { return x && typeof x.id === 'string' && typeof x.json === 'string'; });
+    });
+  }
+  function show(state) {
+    var down = state === 'off' && Date.now() - downSince >= 20000;       // one missed try is not worth a notice; the next one is
+    $('#sync-chip').className = 'sync ' + state;
+    $('#sync-text').textContent = state === 'ok' ? 'Synced ' + new Date(lastOk).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})
+      : state === 'busy' ? 'Saving…' : state === 'off' ? 'Not synced' : 'Connecting…';
+    $('#sync-warn').hidden = !down;
+  }
+  function queueSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, ms === undefined ? 800 : ms); }
+  function sync() {
+    if (syncing) { syncAgain = true; return; }
+    if (cur) return;                                                     // not while an entry is open for editing
+    syncing = true; syncAgain = false; clearTimeout(syncTimer);
+    var before = {}, mine = [];                                          // the list as it is at this moment, as text and as a separate copy
+    S.tasks.forEach(function (t) { before[t.id] = pack(t); mine.push(unpack(before[t.id])); });
+    ask(null).then(function (rows) {
+      var f = fold(known, mine, rows), ops = [], want = {};
+      f.tasks.forEach(function (t) { var s = pack(t); want[t.id] = true; if (f.text[t.id] !== s) ops.push({op: 'save', id: t.id, json: s}); });
+      rows.forEach(function (r) { if (!want[r.id] && !f.bad[r.id]) ops.push({op: 'delete', id: r.id}); });
+      return ops.length ? ask({action: 'plan', plan: PLAN, ops: ops}) : rows;
+    }).then(function (rows) {
+      lastOk = Date.now(); downSince = 0;
+      if (cur) { syncAgain = true; show('busy'); return; }               // an entry was opened meanwhile: leave the page alone and come back
+      var f = fold(before, S.tasks, rows);                               // what the Sheet has now, plus anything ticked here while waiting
+      var same = f.tasks.length === S.tasks.length && f.tasks.every(function (t, i) { return t === S.tasks[i]; });
+      known = f.text; store.set(SYNCED, JSON.stringify(known));
+      if (!same) { S.tasks = f.tasks; saveLocal(); render(); }
+      var ids = {}, unsent = S.tasks.some(function (t) { ids[t.id] = true; return known[t.id] !== pack(t); }) || Object.keys(known).some(function (id) { return !ids[id]; });
+      if (unsent) syncAgain = true;
+      show(unsent ? 'busy' : 'ok');
+    }).catch(function () { if (!downSince) downSince = Date.now(); show('off'); })
+      .then(function () { syncing = false; if (syncAgain) queueSync(300); });
+  }
+  setInterval(function () { if (document.visibilityState === 'visible') sync(); }, 30000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sync(); });
+  window.addEventListener('focus', sync);
+  window.addEventListener('online', sync);
+  show('wait');
+  queueSync(0);
+  render();
+})();
+</script>
+</body>
+</html>

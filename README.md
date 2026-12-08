@@ -1,6 +1,6 @@
 # Thermo To Do
 
-Tay's work planner: tasks, daily routines and a score for the day, one day at a time.
+Tay's work planner: tasks, daily routines and a DNA helix that lights up as the day gets done.
 
 - The planner: https://calvinproulx-ai.github.io/thermo-to-do/
 - Back to the family home page: https://calvinproulx-ai.github.io/family-hq/
@@ -17,7 +17,8 @@ Open the planner on any phone or computer. The list appears by itself: there is 
 - **Daily routines** start fresh every morning.
 - "Add task" puts a task on the day being looked at. "Pick another day or make it repeat" sets a task for a later day, or makes it come back every so many days, weeks, months or years.
 - "Today", "Jump to date", the arrows and the five-day strip move between days.
-- The bar, the percent and the helix beside the title show how much of the day is done.
+- The DNA helix at the top lights up one base pair at a time as boxes get ticked. The green readout shows the percent and how many are left, and the bar has four prizes: a test tube, a flask, an atom and a light bulb.
+- Bubbles fizz out of every box that gets ticked. Tick the last one and the whole screen celebrates. Tap "Back to the lab" to carry on.
 
 ## Where the list is kept
 
